@@ -5,7 +5,7 @@ from dishka.integrations.fastapi import FromDishka, inject
 from fastapi import HTTPException, Security, status
 from fastapi.security import APIKeyHeader
 
-from src.infrastructure.config import ApiSettings
+from src.settings import ApiSettings
 
 api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 

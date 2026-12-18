@@ -3,7 +3,7 @@ from dishka import Provider, Scope, provide
 from src.application.uow import UnitOfWork
 from src.application.use_cases.create_payment import CreatePayment
 from src.application.use_cases.get_payment import GetPayment
-from src.infrastructure.config import BrokerSettings
+from src.settings import BrokerSettings
 
 
 class UseCasesProvider(Provider):

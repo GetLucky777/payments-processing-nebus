@@ -1,6 +1,6 @@
 from dishka import Provider, Scope, from_context, provide
 
-from src.infrastructure.config import (
+from src.settings import (
     ApiSettings,
     BrokerSettings,
     DatabaseSettings,

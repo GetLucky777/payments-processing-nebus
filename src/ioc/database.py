@@ -9,8 +9,8 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from src.application.uow import UnitOfWork
-from src.infrastructure.config import DatabaseSettings
 from src.infrastructure.db.uow import SqlAlchemyUnitOfWork
+from src.settings import DatabaseSettings
 
 
 class DatabaseProvider(Provider):

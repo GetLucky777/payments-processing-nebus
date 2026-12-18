@@ -1,3 +1,12 @@
+x-app: &app
+  build: .
+  env_file: .env
+  environment:
+    DATABASE__HOST: postgres
+    DATABASE__PORT: 5432
+    BROKER__HOST: rabbitmq
+    BROKER__PORT: 5672
+
 services:
   postgres:
     image: postgres:18-alpine
@@ -15,5 +24,38 @@ services:
       timeout: 5s
       retries: 10
 
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${BROKER__USER}
+      RABBITMQ_DEFAULT_PASS: ${BROKER__PASSWORD}
+    ports:
+      - "${BROKER__PORT}:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrations:
+    <<: *app
+    command: ["alembic", "-c", "src/infrastructure/db/alembic/alembic.ini", "upgrade", "head"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    ports:
+      - "8000:8000"
+    depends_on:
+      migrations:
+        condition: service_completed_successfully
+
 volumes:
   postgres_data:
+  rabbitmq_data:

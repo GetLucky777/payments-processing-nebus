@@ -9,14 +9,16 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 from testcontainers.community.postgres import PostgresContainer
 
-from src.infrastructure.config import (
+from src.ioc.container import make_container
+from src.ioc.database import DatabaseProvider
+from src.ioc.settings import SettingsProvider
+from src.ioc.use_cases import UseCasesProvider
+from src.settings import (
     ApiSettings,
     BrokerSettings,
     DatabaseSettings,
     Settings,
 )
-from src.ioc.container import make_container
-from src.ioc.database import DatabaseProvider
 
 ALEMBIC_INI = (
     Path(__file__).parents[2]
@@ -53,7 +55,9 @@ async def container(
     migrations: None,
 ) -> AsyncIterator[AsyncContainer]:
     container = make_container(
+        SettingsProvider(),
         DatabaseProvider(),
+        UseCasesProvider(),
         settings=Settings(
             database=database_settings,
             broker=BrokerSettings(

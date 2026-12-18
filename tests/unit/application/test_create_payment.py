@@ -12,7 +12,7 @@ from src.application.uow import UnitOfWork
 from src.application.use_cases.create_payment import CreatePayment
 from src.domain.entities import Payment
 from src.domain.enums import PaymentStatus
-from src.infrastructure.config import Settings
+from src.settings import Settings
 from tests.factories import CreatePaymentDTOFactory, PaymentFactory
 from tests.unit.fakes import FakeOutboxRepository, FakePaymentRepository, FakeUnitOfWork
 
