@@ -5,6 +5,7 @@ from faker import Faker
 from polyfactory import Use
 from polyfactory.factories import DataclassFactory
 
+from src.application.dto import CreatePaymentDTO
 from src.application.outbox import OutboxMessage
 from src.domain.entities import Payment
 from src.domain.enums import PaymentStatus
@@ -33,3 +34,10 @@ class OutboxMessageFactory(DataclassFactory[OutboxMessage]):
     payload = Use(faker.pydict, value_types=[str, int])
     created_at = Use(faker.date_time, tzinfo=UTC)
     published_at = None
+
+
+class CreatePaymentDTOFactory(DataclassFactory[CreatePaymentDTO]):
+    money = Use(MoneyFactory.build)
+    metadata = Use(faker.pydict, value_types=[str, int])
+    webhook_url = Use(faker.url)
+    idempotency_key = Use(lambda: str(uuid.uuid4()))

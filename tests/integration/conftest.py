@@ -4,14 +4,14 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
-from dishka import AsyncContainer, make_async_container
+from dishka import AsyncContainer
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 from testcontainers.community.postgres import PostgresContainer
 
-from src.infrastructure.config import DatabaseSettings, Settings
+from src.infrastructure.config import BrokerSettings, DatabaseSettings, Settings
+from src.ioc.container import make_container
 from src.ioc.database import DatabaseProvider
-from src.ioc.settings import SettingsProvider
 
 ALEMBIC_INI = (
     Path(__file__).parents[2]
@@ -47,10 +47,18 @@ async def container(
     database_settings: DatabaseSettings,
     migrations: None,
 ) -> AsyncIterator[AsyncContainer]:
-    container = make_async_container(
-        SettingsProvider(),
+    container = make_container(
         DatabaseProvider(),
-        context={Settings: Settings(database=database_settings)},
+        settings=Settings(
+            database=database_settings,
+            broker=BrokerSettings(
+                user="guest",
+                password="guest",
+                host="localhost",
+                port=5672,
+                payments_new_queue="payments.new",
+            ),
+        ),
     )
     yield container
     engine = await container.get(AsyncEngine)

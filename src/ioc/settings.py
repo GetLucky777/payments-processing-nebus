@@ -1,6 +1,6 @@
 from dishka import Provider, Scope, from_context, provide
 
-from src.infrastructure.config import DatabaseSettings, Settings
+from src.infrastructure.config import BrokerSettings, DatabaseSettings, Settings
 
 
 class SettingsProvider(Provider):
@@ -19,3 +19,15 @@ class SettingsProvider(Provider):
             Настройки подключения к PostgreSQL.
         """
         return settings.database
+
+    @provide(scope=Scope.APP)
+    def broker_settings(self, settings: Settings) -> BrokerSettings:
+        """Отдаёт настройки RabbitMQ.
+
+        Args:
+            settings: Настройки приложения.
+
+        Returns:
+            Настройки подключения к RabbitMQ.
+        """
+        return settings.broker

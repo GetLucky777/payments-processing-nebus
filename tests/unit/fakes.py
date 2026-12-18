@@ -1,0 +1,105 @@
+import uuid
+from collections.abc import Callable, Sequence
+from datetime import datetime
+from types import TracebackType
+from typing import Self
+
+from dishka import Provider, Scope, alias, provide
+
+from src.application.errors import PaymentAlreadyExistsError
+from src.application.outbox import OutboxMessage
+from src.application.repository.outbox import OutboxRepository
+from src.application.repository.payment import PaymentRepository
+from src.application.uow import UnitOfWork
+from src.domain.entities import Payment
+
+
+class FakePaymentRepository(PaymentRepository):
+    def __init__(self) -> None:
+        self.committed: dict[uuid.UUID, Payment] = {}
+        self.pending: dict[uuid.UUID, Payment] = {}
+
+    async def add(self, payment: Payment) -> None:
+        self.pending[payment.id] = payment
+
+    async def update(self, payment: Payment) -> None:
+        self.pending[payment.id] = payment
+
+    async def get_by_ident(self, ident: uuid.UUID) -> Payment | None:
+        return {**self.committed, **self.pending}.get(ident)
+
+    async def get_by_idempotency_key(self, idempotency_key: str) -> Payment | None:
+        payments = {**self.committed, **self.pending}.values()
+        return next((p for p in payments if p.idempotency_key == idempotency_key), None)
+
+
+class FakeOutboxRepository(OutboxRepository):
+    def __init__(self) -> None:
+        self.committed: list[OutboxMessage] = []
+        self.pending: list[OutboxMessage] = []
+
+    async def add(self, message: OutboxMessage) -> None:
+        self.pending.append(message)
+
+    async def get_unpublished(self, limit: int) -> list[OutboxMessage]:
+        messages = [m for m in self.committed + self.pending if m.published_at is None]
+        return sorted(messages, key=lambda m: m.created_at)[:limit]
+
+    async def mark_published(self, idents: Sequence[uuid.UUID], now: datetime) -> None:
+        for message in self.committed + self.pending:
+            if message.ident in idents:
+                message.published_at = now
+
+
+class FakeUnitOfWork(UnitOfWork):
+    def __init__(
+        self, payments: FakePaymentRepository, outbox: FakeOutboxRepository
+    ) -> None:
+        self.payments = payments
+        self.outbox = outbox
+        self._payments = payments
+        self._outbox = outbox
+        self.before_commit: Callable[[], None] | None = None
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_value: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        await self.rollback()
+
+    async def commit(self) -> None:
+        try:
+            if self.before_commit is not None:
+                self.before_commit()
+            committed_keys = {
+                p.idempotency_key for p in self._payments.committed.values()
+            }
+            if any(
+                p.idempotency_key in committed_keys
+                for p in self._payments.pending.values()
+            ):
+                raise PaymentAlreadyExistsError
+        except Exception:
+            await self.rollback()
+            raise
+        self._payments.committed.update(self._payments.pending)
+        self._outbox.committed.extend(self._outbox.pending)
+        await self.rollback()
+
+    async def rollback(self) -> None:
+        self._payments.pending.clear()
+        self._outbox.pending.clear()
+
+
+class FakeDatabaseProvider(Provider):
+    fake_payments = provide(FakePaymentRepository, scope=Scope.APP)
+    payments = alias(source=FakePaymentRepository, provides=PaymentRepository)
+    fake_outbox = provide(FakeOutboxRepository, scope=Scope.APP)
+    outbox = alias(source=FakeOutboxRepository, provides=OutboxRepository)
+    fake_unit_of_work = provide(FakeUnitOfWork, scope=Scope.REQUEST)
+    unit_of_work = alias(source=FakeUnitOfWork, provides=UnitOfWork)

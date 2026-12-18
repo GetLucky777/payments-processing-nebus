@@ -8,7 +8,9 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
+from src.application.uow import UnitOfWork
 from src.infrastructure.config import DatabaseSettings
+from src.infrastructure.db.uow import SqlAlchemyUnitOfWork
 
 
 class DatabaseProvider(Provider):
@@ -54,3 +56,15 @@ class DatabaseProvider(Provider):
         """
         async with session_factory() as session:
             yield session
+
+    @provide(scope=Scope.REQUEST)
+    def unit_of_work(self, session: AsyncSession) -> UnitOfWork:
+        """Создаёт Unit of Work поверх сессии запроса.
+
+        Args:
+            session: Сессия SQLAlchemy.
+
+        Returns:
+            Unit of Work.
+        """
+        return SqlAlchemyUnitOfWork(session)

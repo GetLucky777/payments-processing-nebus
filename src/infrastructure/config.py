@@ -37,6 +37,24 @@ class DatabaseSettings(BaseModel):
         ).render_as_string(hide_password=False)
 
 
+class BrokerSettings(BaseModel):
+    """Настройки подключения к RabbitMQ.
+
+    Attributes:
+        user: Пользователь.
+        password: Пароль пользователя.
+        host: Хост.
+        port: Порт.
+        payments_new_queue: Очередь новых платежей.
+    """
+
+    user: str
+    password: str
+    host: str
+    port: int
+    payments_new_queue: str
+
+
 class Settings(BaseSettings):
     """Все настройки приложения, читаются из переменных окружения и файла ``.env``.
 
@@ -44,6 +62,7 @@ class Settings(BaseSettings):
 
     Attributes:
         database: Настройки подключения к PostgreSQL.
+        broker: Настройки подключения к RabbitMQ.
     """
 
     model_config = SettingsConfigDict(
@@ -53,3 +72,4 @@ class Settings(BaseSettings):
     )
 
     database: DatabaseSettings
+    broker: BrokerSettings

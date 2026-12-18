@@ -36,11 +36,20 @@ class UnitOfWork(Protocol):
             exc_type: Тип исключения, если блок завершился с ошибкой.
             exc_value: Исключение, если блок завершился с ошибкой.
             traceback: Трассировка исключения.
+
+        Raises:
+            DatabaseError: Если блок завершился ошибкой базы данных.
         """
         ...
 
     async def commit(self) -> None:
-        """Фиксирует изменения."""
+        """Фиксирует изменения.
+
+        Raises:
+            PaymentAlreadyExistsError: Если платёж с таким ключом идемпотентности
+                уже существует.
+            DatabaseError: Если не удалось зафиксировать изменения.
+        """
         ...
 
     async def rollback(self) -> None:
