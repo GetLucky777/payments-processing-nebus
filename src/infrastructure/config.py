@@ -1,0 +1,55 @@
+from pydantic import BaseModel
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import URL
+
+
+class DatabaseSettings(BaseModel):
+    """Настройки подключения к PostgreSQL.
+
+    Attributes:
+        user: Пользователь.
+        password: Пароль пользователя.
+        name: Имя базы данных.
+        host: Хост.
+        port: Порт.
+    """
+
+    user: str
+    password: str
+    name: str
+    host: str
+    port: int
+
+    @property
+    def url(self) -> str:
+        """Собирает строку подключения для драйвера asyncpg.
+
+        Returns:
+            Строка подключения вида ``postgresql+asyncpg://user:password@host:port/name``.
+        """
+        return URL.create(
+            drivername="postgresql+asyncpg",
+            username=self.user,
+            password=self.password,
+            host=self.host,
+            port=self.port,
+            database=self.name,
+        ).render_as_string(hide_password=False)
+
+
+class Settings(BaseSettings):
+    """Все настройки приложения, читаются из переменных окружения и файла ``.env``.
+
+    Вложенные настройки задаются через разделитель ``__``
+
+    Attributes:
+        database: Настройки подключения к PostgreSQL.
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_nested_delimiter="__",
+        extra="ignore",
+    )
+
+    database: DatabaseSettings
