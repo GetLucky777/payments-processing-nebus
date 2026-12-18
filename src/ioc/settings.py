@@ -6,6 +6,7 @@ from src.settings import (
     DatabaseSettings,
     OutboxSettings,
     Settings,
+    WebhookSettings,
 )
 
 
@@ -61,3 +62,15 @@ class SettingsProvider(Provider):
             Настройки публикации outbox.
         """
         return settings.outbox
+
+    @provide(scope=Scope.APP)
+    def webhook_settings(self, settings: Settings) -> WebhookSettings:
+        """Отдаёт настройки отправки webhook-уведомлений.
+
+        Args:
+            settings: Настройки приложения.
+
+        Returns:
+            Настройки отправки webhook-уведомлений.
+        """
+        return settings.webhook

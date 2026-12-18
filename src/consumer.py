@@ -9,9 +9,12 @@ from faststream.rabbit.schemas import Channel
 from src.ioc.broker import BrokerProvider
 from src.ioc.container import make_container
 from src.ioc.database import DatabaseProvider
+from src.ioc.gateway import GatewayProvider
 from src.ioc.outbox import OutboxProvider
 from src.ioc.payments import PaymentsProvider
+from src.ioc.processing import ProcessingProvider
 from src.ioc.settings import SettingsProvider
+from src.ioc.webhook import WebhookProvider
 from src.presentation.amqp.handlers import handle_new_payment
 from src.presentation.amqp.outbox import OutboxPublishingTask
 from src.settings import BrokerSettings, Settings
@@ -70,6 +73,9 @@ def create_production_consumer_app() -> FastStream:
         BrokerProvider(),
         PaymentsProvider(),
         OutboxProvider(),
+        GatewayProvider(),
+        ProcessingProvider(),
+        WebhookProvider(),
         settings=settings,
         broker=broker,
     )

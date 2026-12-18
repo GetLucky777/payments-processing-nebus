@@ -1,3 +1,4 @@
+import asyncio
 from dataclasses import asdict
 from datetime import UTC, datetime
 
@@ -23,6 +24,17 @@ async def _load(container: AsyncContainer, payment: Payment) -> Payment | None:
     async with container() as request:
         session = await request.get(AsyncSession)
         return await SqlAlchemyPaymentRepository(session).get_by_ident(payment.id)
+
+
+async def _get_for_update(
+    container: AsyncContainer, payment: Payment
+) -> Payment | None:
+    async with container() as request:
+        session = await request.get(AsyncSession)
+        async with session.begin():
+            return await SqlAlchemyPaymentRepository(session).get_by_ident_for_update(
+                payment.id
+            )
 
 
 async def test_add_and_get_by_ident(container: AsyncContainer) -> None:
@@ -121,3 +133,66 @@ async def test_update_does_not_touch_other_payments(
     assert found is not None
     assert found.status is PaymentStatus.PENDING
     assert found.processed_at is None
+
+
+async def test_get_by_ident_for_update_returns_payment(
+    container: AsyncContainer,
+) -> None:
+    payment = PaymentFactory.build()
+    await _save(container, payment)
+
+    found = await _get_for_update(container, payment)
+
+    assert found is not None
+    assert asdict(found) == asdict(payment)
+
+
+async def test_get_by_ident_for_update_returns_none_when_missing(
+    container: AsyncContainer,
+) -> None:
+    found = await _get_for_update(container, PaymentFactory.build())
+
+    assert found is None
+
+
+async def test_get_by_ident_for_update_waits_for_lock_holder(
+    container: AsyncContainer,
+) -> None:
+    payment = PaymentFactory.build()
+    await _save(container, payment)
+
+    async with container() as request:
+        session = await request.get(AsyncSession)
+        async with session.begin():
+            repository = SqlAlchemyPaymentRepository(session)
+            locked = await repository.get_by_ident_for_update(payment.id)
+            assert locked is not None
+            waiting = asyncio.create_task(_get_for_update(container, payment))
+            await asyncio.sleep(0.3)
+            assert not waiting.done()
+            locked.mark_succeeded(datetime.now(UTC))
+            await repository.update(locked)
+
+    found = await asyncio.wait_for(waiting, timeout=5)
+
+    assert found is not None
+    assert found.status is PaymentStatus.SUCCEEDED
+
+
+async def test_get_by_ident_does_not_wait_for_lock(
+    container: AsyncContainer,
+) -> None:
+    payment = PaymentFactory.build()
+    await _save(container, payment)
+
+    async with container() as request:
+        session = await request.get(AsyncSession)
+        async with session.begin():
+            locked = await SqlAlchemyPaymentRepository(session).get_by_ident_for_update(
+                payment.id
+            )
+            assert locked is not None
+            found = await asyncio.wait_for(_load(container, payment), timeout=2)
+
+    assert found is not None
+    assert found.status is PaymentStatus.PENDING

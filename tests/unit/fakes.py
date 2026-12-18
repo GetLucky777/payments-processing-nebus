@@ -1,3 +1,4 @@
+import copy
 import uuid
 from collections.abc import Callable, Sequence
 from datetime import datetime
@@ -7,6 +8,7 @@ from typing import Any, Self
 from dishka import Provider, Scope, alias, provide
 
 from src.application.errors import BrokerError, PaymentAlreadyExistsError
+from src.application.gateway import PaymentGateway
 from src.application.outbox import OutboxMessage
 from src.application.publisher import MessagePublisher
 from src.application.repository.outbox import OutboxRepository
@@ -27,7 +29,11 @@ class FakePaymentRepository(PaymentRepository):
         self.pending[payment.id] = payment
 
     async def get_by_ident(self, ident: uuid.UUID) -> Payment | None:
-        return {**self.committed, **self.pending}.get(ident)
+        payment = {**self.committed, **self.pending}.get(ident)
+        return copy.copy(payment)
+
+    async def get_by_ident_for_update(self, ident: uuid.UUID) -> Payment | None:
+        return await self.get_by_ident(ident)
 
     async def get_by_idempotency_key(self, idempotency_key: str) -> Payment | None:
         payments = {**self.committed, **self.pending}.values()
@@ -60,8 +66,10 @@ class FakeUnitOfWork(UnitOfWork):
         self._payments = payments
         self._outbox = outbox
         self.before_commit: Callable[[], None] | None = None
+        self.in_transaction = False
 
     async def __aenter__(self) -> Self:
+        self.in_transaction = True
         return self
 
     async def __aexit__(
@@ -70,18 +78,18 @@ class FakeUnitOfWork(UnitOfWork):
         exc_value: BaseException | None,
         traceback: TracebackType | None,
     ) -> None:
+        self.in_transaction = False
         await self.rollback()
 
     async def commit(self) -> None:
         try:
             if self.before_commit is not None:
                 self.before_commit()
-            committed_keys = {
-                p.idempotency_key for p in self._payments.committed.values()
-            }
             if any(
-                p.idempotency_key in committed_keys
-                for p in self._payments.pending.values()
+                pending.idempotency_key == committed.idempotency_key
+                and pending.id != committed.id
+                for pending in self._payments.pending.values()
+                for committed in self._payments.committed.values()
             ):
                 raise PaymentAlreadyExistsError
         except Exception:
@@ -111,6 +119,19 @@ class FakeMessagePublisher(MessagePublisher):
         self.published.append((queue_name, payload))
 
 
+class FakePaymentGateway(PaymentGateway):
+    def __init__(self) -> None:
+        self.succeeds = True
+        self.charged: list[Payment] = []
+        self.on_charge: Callable[[], None] | None = None
+
+    async def charge(self, payment: Payment) -> bool:
+        self.charged.append(payment)
+        if self.on_charge is not None:
+            self.on_charge()
+        return self.succeeds
+
+
 class FakeDatabaseProvider(Provider):
     fake_payments = provide(FakePaymentRepository, scope=Scope.APP)
     payments = alias(source=FakePaymentRepository, provides=PaymentRepository)
@@ -123,3 +144,8 @@ class FakeDatabaseProvider(Provider):
 class FakeBrokerProvider(Provider):
     fake_publisher = provide(FakeMessagePublisher, scope=Scope.APP)
     publisher = alias(source=FakeMessagePublisher, provides=MessagePublisher)
+
+
+class FakeGatewayProvider(Provider):
+    fake_gateway = provide(FakePaymentGateway, scope=Scope.APP)
+    gateway = alias(source=FakePaymentGateway, provides=PaymentGateway)

@@ -8,6 +8,7 @@ from src.app import create_app
 from src.ioc.container import make_container
 from src.ioc.outbox import OutboxProvider
 from src.ioc.payments import PaymentsProvider
+from src.ioc.processing import ProcessingProvider
 from src.ioc.settings import SettingsProvider
 from src.settings import (
     ApiSettings,
@@ -15,7 +16,11 @@ from src.settings import (
     DatabaseSettings,
     Settings,
 )
-from tests.unit.fakes import FakeBrokerProvider, FakeDatabaseProvider
+from tests.unit.fakes import (
+    FakeBrokerProvider,
+    FakeDatabaseProvider,
+    FakeGatewayProvider,
+)
 
 
 @pytest.fixture
@@ -43,6 +48,8 @@ async def container(settings: Settings) -> AsyncIterator[AsyncContainer]:
         FakeBrokerProvider(),
         PaymentsProvider(),
         OutboxProvider(),
+        FakeGatewayProvider(),
+        ProcessingProvider(),
         settings=settings,
     )
     yield container

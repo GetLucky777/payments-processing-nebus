@@ -16,3 +16,7 @@ class PaymentNotFoundError(ApplicationError):
 
 class BrokerError(ApplicationError):
     """Ошибка при работе с брокером сообщений."""
+
+
+class WebhookError(ApplicationError):
+    """Ошибка при отправке webhook-уведомления."""

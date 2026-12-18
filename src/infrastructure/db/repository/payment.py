@@ -91,6 +91,34 @@ class SqlAlchemyPaymentRepository(PaymentRepository):
             processed_at=model.processed_at,
         )
 
+    async def get_by_ident_for_update(self, ident: uuid.UUID) -> Payment | None:
+        """Ищет платёж по идентификатору и блокирует его до конца транзакции.
+
+        Строка блокируется через SELECT ... FOR UPDATE.
+
+        Args:
+            ident: Идентификатор платежа.
+
+        Returns:
+            Найденный платёж или ``None``, если его нет.
+        """
+        model = await self.session.get(
+            PaymentModel, ident, with_for_update=True, populate_existing=True
+        )
+        if model is None:
+            return None
+        return Payment(
+            id=model.id,
+            money=Money(amount=model.amount, currency=model.currency),
+            description=model.description,
+            metadata=model.metadata_,
+            idempotency_key=model.idempotency_key,
+            webhook_url=model.webhook_url,
+            status=model.status,
+            created_at=model.created_at,
+            processed_at=model.processed_at,
+        )
+
     async def get_by_idempotency_key(self, idempotency_key: str) -> Payment | None:
         """Ищет платёж по ключу идемпотентности.
 

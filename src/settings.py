@@ -90,6 +90,16 @@ class OutboxSettings(BaseModel):
     poll_interval: float = Field(default=1.0, gt=0)
 
 
+class WebhookSettings(BaseModel):
+    """Настройки отправки webhook-уведомлений.
+
+    Attributes:
+        timeout: Таймаут запроса к клиенту в секундах.
+    """
+
+    timeout: float = Field(default=10.0, gt=0)
+
+
 class Settings(BaseSettings):
     """Все настройки приложения, читаются из переменных окружения и файла ``.env``.
 
@@ -100,6 +110,7 @@ class Settings(BaseSettings):
         broker: Настройки подключения к RabbitMQ.
         api: Настройки HTTP API.
         outbox: Настройки публикации outbox.
+        webhook: Настройки отправки webhook-уведомлений.
     """
 
     model_config = SettingsConfigDict(
@@ -112,3 +123,4 @@ class Settings(BaseSettings):
     broker: BrokerSettings
     api: ApiSettings
     outbox: OutboxSettings = Field(default_factory=OutboxSettings)
+    webhook: WebhookSettings = Field(default_factory=WebhookSettings)

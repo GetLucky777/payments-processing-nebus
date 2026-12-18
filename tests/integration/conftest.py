@@ -16,14 +16,18 @@ from src.consumer import create_broker
 from src.ioc.broker import BrokerProvider
 from src.ioc.container import make_container
 from src.ioc.database import DatabaseProvider
+from src.ioc.gateway import GatewayProvider
 from src.ioc.outbox import OutboxProvider
 from src.ioc.payments import PaymentsProvider
+from src.ioc.processing import ProcessingProvider
 from src.ioc.settings import SettingsProvider
+from src.ioc.webhook import WebhookProvider
 from src.settings import (
     ApiSettings,
     BrokerSettings,
     DatabaseSettings,
     Settings,
+    WebhookSettings,
 )
 
 ALEMBIC_INI = (
@@ -83,10 +87,14 @@ async def container(
         BrokerProvider(),
         PaymentsProvider(),
         OutboxProvider(),
+        GatewayProvider(),
+        ProcessingProvider(),
+        WebhookProvider(),
         settings=Settings(
             database=database_settings,
             broker=broker_settings,
             api=ApiSettings(key="test-api-key"),
+            webhook=WebhookSettings(timeout=1),
         ),
         broker=broker,
     )

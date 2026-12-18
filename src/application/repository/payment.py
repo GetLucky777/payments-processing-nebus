@@ -34,6 +34,17 @@ class PaymentRepository(Protocol):
         """
         ...
 
+    async def get_by_ident_for_update(self, ident: uuid.UUID) -> Payment | None:
+        """Ищет платёж по идентификатору и блокирует его до конца транзакции.
+
+        Args:
+            ident: Идентификатор платежа.
+
+        Returns:
+            Найденный платёж или ``None``, если его нет.
+        """
+        ...
+
     async def get_by_idempotency_key(self, idempotency_key: str) -> Payment | None:
         """Ищет платёж по ключу идемпотентности.
 
