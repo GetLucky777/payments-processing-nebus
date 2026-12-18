@@ -12,3 +12,7 @@ class PaymentAlreadyExistsError(ApplicationError):
 
 class PaymentNotFoundError(ApplicationError):
     """Платёж не найден."""
+
+
+class BrokerError(ApplicationError):
+    """Ошибка при работе с брокером сообщений."""

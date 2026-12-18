@@ -1,3 +1,5 @@
+from urllib.parse import quote
+
 from pydantic import BaseModel
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
@@ -53,6 +55,17 @@ class BrokerSettings(BaseModel):
     host: str
     port: int
     payments_new_queue: str
+
+    @property
+    def url(self) -> str:
+        """Собирает строку подключения к RabbitMQ.
+
+        Returns:
+            Строка подключения AMQP.
+        """
+        user = quote(self.user, safe="")
+        password = quote(self.password, safe="")
+        return f"amqp://{user}:{password}@{self.host}:{self.port}/"
 
 
 class ApiSettings(BaseModel):

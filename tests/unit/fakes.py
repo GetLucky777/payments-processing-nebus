@@ -2,12 +2,13 @@ import uuid
 from collections.abc import Callable, Sequence
 from datetime import datetime
 from types import TracebackType
-from typing import Self
+from typing import Any, Self
 
 from dishka import Provider, Scope, alias, provide
 
-from src.application.errors import PaymentAlreadyExistsError
+from src.application.errors import BrokerError, PaymentAlreadyExistsError
 from src.application.outbox import OutboxMessage
+from src.application.publisher import MessagePublisher
 from src.application.repository.outbox import OutboxRepository
 from src.application.repository.payment import PaymentRepository
 from src.application.uow import UnitOfWork
@@ -37,6 +38,7 @@ class FakeOutboxRepository(OutboxRepository):
     def __init__(self) -> None:
         self.committed: list[OutboxMessage] = []
         self.pending: list[OutboxMessage] = []
+        self.pending_published: dict[uuid.UUID, datetime] = {}
 
     async def add(self, message: OutboxMessage) -> None:
         self.pending.append(message)
@@ -46,9 +48,7 @@ class FakeOutboxRepository(OutboxRepository):
         return sorted(messages, key=lambda m: m.created_at)[:limit]
 
     async def mark_published(self, idents: Sequence[uuid.UUID], now: datetime) -> None:
-        for message in self.committed + self.pending:
-            if message.ident in idents:
-                message.published_at = now
+        self.pending_published.update(dict.fromkeys(idents, now))
 
 
 class FakeUnitOfWork(UnitOfWork):
@@ -89,11 +89,26 @@ class FakeUnitOfWork(UnitOfWork):
             raise
         self._payments.committed.update(self._payments.pending)
         self._outbox.committed.extend(self._outbox.pending)
+        for message in self._outbox.committed:
+            if message.ident in self._outbox.pending_published:
+                message.published_at = self._outbox.pending_published[message.ident]
         await self.rollback()
 
     async def rollback(self) -> None:
         self._payments.pending.clear()
         self._outbox.pending.clear()
+        self._outbox.pending_published.clear()
+
+
+class FakeMessagePublisher(MessagePublisher):
+    def __init__(self) -> None:
+        self.published: list[tuple[str, dict[str, Any]]] = []
+        self.fail_after: int | None = None
+
+    async def publish(self, queue_name: str, payload: dict[str, Any]) -> None:
+        if self.fail_after is not None and len(self.published) >= self.fail_after:
+            raise BrokerError
+        self.published.append((queue_name, payload))
 
 
 class FakeDatabaseProvider(Provider):
@@ -103,3 +118,8 @@ class FakeDatabaseProvider(Provider):
     outbox = alias(source=FakeOutboxRepository, provides=OutboxRepository)
     fake_unit_of_work = provide(FakeUnitOfWork, scope=Scope.REQUEST)
     unit_of_work = alias(source=FakeUnitOfWork, provides=UnitOfWork)
+
+
+class FakeBrokerProvider(Provider):
+    fake_publisher = provide(FakeMessagePublisher, scope=Scope.APP)
+    publisher = alias(source=FakeMessagePublisher, provides=MessagePublisher)

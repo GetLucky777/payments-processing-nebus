@@ -6,8 +6,8 @@ from src.application.use_cases.get_payment import GetPayment
 from src.settings import BrokerSettings
 
 
-class UseCasesProvider(Provider):
-    """Провайдер use case'ов."""
+class PaymentsProvider(Provider):
+    """Провайдер use case'ов платежей."""
 
     @provide(scope=Scope.REQUEST)
     def create_payment(

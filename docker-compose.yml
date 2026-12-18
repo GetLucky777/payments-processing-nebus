@@ -56,6 +56,15 @@ services:
       migrations:
         condition: service_completed_successfully
 
+  consumer:
+    <<: *app
+    command: ["faststream", "run", "src.consumer:create_production_consumer_app", "--factory"]
+    depends_on:
+      migrations:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+
 volumes:
   postgres_data:
   rabbitmq_data:

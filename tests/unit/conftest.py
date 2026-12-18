@@ -6,15 +6,16 @@ from dishka import AsyncContainer
 
 from src.app import create_app
 from src.ioc.container import make_container
+from src.ioc.outbox import OutboxProvider
+from src.ioc.payments import PaymentsProvider
 from src.ioc.settings import SettingsProvider
-from src.ioc.use_cases import UseCasesProvider
 from src.settings import (
     ApiSettings,
     BrokerSettings,
     DatabaseSettings,
     Settings,
 )
-from tests.unit.fakes import FakeDatabaseProvider
+from tests.unit.fakes import FakeBrokerProvider, FakeDatabaseProvider
 
 
 @pytest.fixture
@@ -39,7 +40,9 @@ async def container(settings: Settings) -> AsyncIterator[AsyncContainer]:
     container = make_container(
         SettingsProvider(),
         FakeDatabaseProvider(),
-        UseCasesProvider(),
+        FakeBrokerProvider(),
+        PaymentsProvider(),
+        OutboxProvider(),
         settings=settings,
     )
     yield container

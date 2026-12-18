@@ -7,8 +7,8 @@ from fastapi import FastAPI
 
 from src.ioc.container import make_container
 from src.ioc.database import DatabaseProvider
+from src.ioc.payments import PaymentsProvider
 from src.ioc.settings import SettingsProvider
-from src.ioc.use_cases import UseCasesProvider
 from src.presentation.http.errors import setup_error_handlers
 from src.presentation.http.routers.payments import router as payments_router
 from src.settings import Settings
@@ -53,7 +53,7 @@ def create_production_app() -> FastAPI:
     container = make_container(
         SettingsProvider(),
         DatabaseProvider(),
-        UseCasesProvider(),
+        PaymentsProvider(),
         settings=Settings(),
     )
     return create_app(container)
