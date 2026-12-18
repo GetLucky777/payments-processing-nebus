@@ -1,6 +1,6 @@
 from urllib.parse import quote
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -78,6 +78,18 @@ class ApiSettings(BaseModel):
     key: str
 
 
+class OutboxSettings(BaseModel):
+    """Настройки публикации outbox.
+
+    Attributes:
+        batch_size: Максимальное количество сообщений в пачке.
+        poll_interval: Пауза между опросами outbox в секундах.
+    """
+
+    batch_size: int = Field(default=100, gt=0)
+    poll_interval: float = Field(default=1.0, gt=0)
+
+
 class Settings(BaseSettings):
     """Все настройки приложения, читаются из переменных окружения и файла ``.env``.
 
@@ -87,6 +99,7 @@ class Settings(BaseSettings):
         database: Настройки подключения к PostgreSQL.
         broker: Настройки подключения к RabbitMQ.
         api: Настройки HTTP API.
+        outbox: Настройки публикации outbox.
     """
 
     model_config = SettingsConfigDict(
@@ -98,3 +111,4 @@ class Settings(BaseSettings):
     database: DatabaseSettings
     broker: BrokerSettings
     api: ApiSettings
+    outbox: OutboxSettings = Field(default_factory=OutboxSettings)

@@ -1,3 +1,5 @@
+import logging
+
 from dishka import AsyncContainer
 from dishka_faststream import setup_dishka
 from faststream import FastStream
@@ -11,6 +13,7 @@ from src.ioc.outbox import OutboxProvider
 from src.ioc.payments import PaymentsProvider
 from src.ioc.settings import SettingsProvider
 from src.presentation.amqp.handlers import handle_new_payment
+from src.presentation.amqp.outbox import OutboxPublishingTask
 from src.settings import BrokerSettings, Settings
 
 
@@ -27,22 +30,25 @@ def create_broker(settings: BrokerSettings) -> RabbitBroker:
 
 
 def create_consumer_app(
-    container: AsyncContainer, broker: RabbitBroker, broker_settings: BrokerSettings
+    container: AsyncContainer, broker: RabbitBroker, settings: Settings
 ) -> FastStream:
     """Создаёт приложение FastStream для обработки платежей.
 
     Args:
         container: Контейнер зависимостей.
         broker: Брокер FastStream.
-        broker_settings: Настройки RabbitMQ.
+        settings: Настройки приложения.
 
     Returns:
         Приложение FastStream.
     """
-    broker.subscriber(RabbitQueue(broker_settings.payments_new_queue, durable=True))(
+    broker.subscriber(RabbitQueue(settings.broker.payments_new_queue, durable=True))(
         handle_new_payment
     )
     app = FastStream(broker)
+    outbox_task = OutboxPublishingTask(container, settings.outbox)
+    app.after_startup(outbox_task.start)
+    app.on_shutdown(outbox_task.stop)
     setup_dishka(container, app, auto_inject=True, finalize_container=True)
     return app
 
@@ -53,6 +59,9 @@ def create_production_consumer_app() -> FastStream:
     Returns:
         Приложение FastStream.
     """
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s - %(message)s"
+    )
     settings = Settings()
     broker = create_broker(settings.broker)
     container = make_container(
@@ -64,4 +73,4 @@ def create_production_consumer_app() -> FastStream:
         settings=settings,
         broker=broker,
     )
-    return create_consumer_app(container, broker, settings.broker)
+    return create_consumer_app(container, broker, settings)

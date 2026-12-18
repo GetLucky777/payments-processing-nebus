@@ -4,6 +4,7 @@ from src.settings import (
     ApiSettings,
     BrokerSettings,
     DatabaseSettings,
+    OutboxSettings,
     Settings,
 )
 
@@ -48,3 +49,15 @@ class SettingsProvider(Provider):
             Настройки HTTP API.
         """
         return settings.api
+
+    @provide(scope=Scope.APP)
+    def outbox_settings(self, settings: Settings) -> OutboxSettings:
+        """Отдаёт настройки публикации outbox.
+
+        Args:
+            settings: Настройки приложения.
+
+        Returns:
+            Настройки публикации outbox.
+        """
+        return settings.outbox
