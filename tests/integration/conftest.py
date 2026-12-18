@@ -9,7 +9,12 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 from testcontainers.community.postgres import PostgresContainer
 
-from src.infrastructure.config import BrokerSettings, DatabaseSettings, Settings
+from src.infrastructure.config import (
+    ApiSettings,
+    BrokerSettings,
+    DatabaseSettings,
+    Settings,
+)
 from src.ioc.container import make_container
 from src.ioc.database import DatabaseProvider
 
@@ -58,6 +63,7 @@ async def container(
                 port=5672,
                 payments_new_queue="payments.new",
             ),
+            api=ApiSettings(key="test-api-key"),
         ),
     )
     yield container

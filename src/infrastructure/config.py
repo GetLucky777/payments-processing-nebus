@@ -55,6 +55,16 @@ class BrokerSettings(BaseModel):
     payments_new_queue: str
 
 
+class ApiSettings(BaseModel):
+    """Настройки HTTP API.
+
+    Attributes:
+        key: Статический ключ для заголовка ``X-API-Key``.
+    """
+
+    key: str
+
+
 class Settings(BaseSettings):
     """Все настройки приложения, читаются из переменных окружения и файла ``.env``.
 
@@ -63,6 +73,7 @@ class Settings(BaseSettings):
     Attributes:
         database: Настройки подключения к PostgreSQL.
         broker: Настройки подключения к RabbitMQ.
+        api: Настройки HTTP API.
     """
 
     model_config = SettingsConfigDict(
@@ -73,3 +84,4 @@ class Settings(BaseSettings):
 
     database: DatabaseSettings
     broker: BrokerSettings
+    api: ApiSettings

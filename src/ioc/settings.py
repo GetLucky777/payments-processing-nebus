@@ -1,6 +1,11 @@
 from dishka import Provider, Scope, from_context, provide
 
-from src.infrastructure.config import BrokerSettings, DatabaseSettings, Settings
+from src.infrastructure.config import (
+    ApiSettings,
+    BrokerSettings,
+    DatabaseSettings,
+    Settings,
+)
 
 
 class SettingsProvider(Provider):
@@ -31,3 +36,15 @@ class SettingsProvider(Provider):
             Настройки подключения к RabbitMQ.
         """
         return settings.broker
+
+    @provide(scope=Scope.APP)
+    def api_settings(self, settings: Settings) -> ApiSettings:
+        """Отдаёт настройки HTTP API.
+
+        Args:
+            settings: Настройки приложения.
+
+        Returns:
+            Настройки HTTP API.
+        """
+        return settings.api

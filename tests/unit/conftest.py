@@ -3,7 +3,12 @@ from collections.abc import AsyncIterator
 import pytest
 from dishka import AsyncContainer
 
-from src.infrastructure.config import BrokerSettings, DatabaseSettings, Settings
+from src.infrastructure.config import (
+    ApiSettings,
+    BrokerSettings,
+    DatabaseSettings,
+    Settings,
+)
 from src.ioc.container import make_container
 from tests.unit.fakes import FakeDatabaseProvider
 
@@ -21,6 +26,7 @@ def settings() -> Settings:
             port=5672,
             payments_new_queue="payments.new",
         ),
+        api=ApiSettings(key="test-api-key"),
     )
 
 
