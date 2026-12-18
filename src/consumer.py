@@ -1,11 +1,16 @@
 import logging
+from functools import partial
 
 from dishka import AsyncContainer
 from dishka_faststream import setup_dishka
 from faststream import FastStream
-from faststream.rabbit import RabbitBroker, RabbitQueue
+from faststream.rabbit import RabbitBroker
 from faststream.rabbit.schemas import Channel
 
+from src.infrastructure.broker.topology import (
+    declare_dead_letter_queue,
+    payments_new_queue,
+)
 from src.ioc.broker import BrokerProvider
 from src.ioc.container import make_container
 from src.ioc.database import DatabaseProvider
@@ -45,10 +50,9 @@ def create_consumer_app(
     Returns:
         Приложение FastStream.
     """
-    broker.subscriber(RabbitQueue(settings.broker.payments_new_queue, durable=True))(
-        handle_new_payment
-    )
+    broker.subscriber(payments_new_queue(settings.broker))(handle_new_payment)
     app = FastStream(broker)
+    app.on_startup(partial(declare_dead_letter_queue, broker, settings.broker))
     outbox_task = OutboxPublishingTask(container, settings.outbox)
     app.after_startup(outbox_task.start)
     app.on_shutdown(outbox_task.stop)

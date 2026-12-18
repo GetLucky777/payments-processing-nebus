@@ -5,6 +5,7 @@ from src.settings import (
     BrokerSettings,
     DatabaseSettings,
     OutboxSettings,
+    RetrySettings,
     Settings,
     WebhookSettings,
 )
@@ -74,3 +75,15 @@ class SettingsProvider(Provider):
             Настройки отправки webhook-уведомлений.
         """
         return settings.webhook
+
+    @provide(scope=Scope.APP)
+    def retry_settings(self, settings: Settings) -> RetrySettings:
+        """Отдаёт настройки повторной обработки сообщений.
+
+        Args:
+            settings: Настройки приложения.
+
+        Returns:
+            Настройки повторной обработки сообщений.
+        """
+        return settings.retry

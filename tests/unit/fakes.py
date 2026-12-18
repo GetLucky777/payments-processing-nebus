@@ -7,13 +7,18 @@ from typing import Any, Self
 
 from dishka import Provider, Scope, alias, provide
 
-from src.application.errors import BrokerError, PaymentAlreadyExistsError
+from src.application.errors import (
+    BrokerError,
+    PaymentAlreadyExistsError,
+    WebhookError,
+)
 from src.application.gateway import PaymentGateway
 from src.application.outbox import OutboxMessage
 from src.application.publisher import MessagePublisher
 from src.application.repository.outbox import OutboxRepository
 from src.application.repository.payment import PaymentRepository
 from src.application.uow import UnitOfWork
+from src.application.webhook import WebhookSender
 from src.domain.entities import Payment
 
 
@@ -132,6 +137,19 @@ class FakePaymentGateway(PaymentGateway):
         return self.succeeds
 
 
+class FakeWebhookSender(WebhookSender):
+    def __init__(self) -> None:
+        self.sent: list[tuple[str, dict[str, Any]]] = []
+        self.failures = 0
+        self.calls = 0
+
+    async def send(self, url: str, payload: dict[str, Any]) -> None:
+        self.calls += 1
+        if self.calls <= self.failures:
+            raise WebhookError
+        self.sent.append((url, payload))
+
+
 class FakeDatabaseProvider(Provider):
     fake_payments = provide(FakePaymentRepository, scope=Scope.APP)
     payments = alias(source=FakePaymentRepository, provides=PaymentRepository)
@@ -149,3 +167,8 @@ class FakeBrokerProvider(Provider):
 class FakeGatewayProvider(Provider):
     fake_gateway = provide(FakePaymentGateway, scope=Scope.APP)
     gateway = alias(source=FakePaymentGateway, provides=PaymentGateway)
+
+
+class FakeWebhookProvider(Provider):
+    fake_sender = provide(FakeWebhookSender, scope=Scope.APP)
+    sender = alias(source=FakeWebhookSender, provides=WebhookSender)

@@ -48,6 +48,8 @@ class BrokerSettings(BaseModel):
         host: Хост.
         port: Порт.
         payments_new_queue: Очередь новых платежей.
+        dead_letter_exchange: Exchange для сообщений, которые не удалось обработать.
+        payments_dead_letter_queue: Очередь необработанных сообщений о платежах.
     """
 
     user: str
@@ -55,6 +57,8 @@ class BrokerSettings(BaseModel):
     host: str
     port: int
     payments_new_queue: str
+    dead_letter_exchange: str
+    payments_dead_letter_queue: str
 
     @property
     def url(self) -> str:
@@ -100,6 +104,18 @@ class WebhookSettings(BaseModel):
     timeout: float = Field(default=10.0, gt=0)
 
 
+class RetrySettings(BaseModel):
+    """Настройки повторной обработки сообщений.
+
+    Attributes:
+        attempts: Количество попыток обработки сообщения.
+        initial_delay: Задержка перед второй попыткой в секундах, далее удваивается.
+    """
+
+    attempts: int = Field(default=3, gt=0)
+    initial_delay: float = Field(default=1.0, ge=0)
+
+
 class Settings(BaseSettings):
     """Все настройки приложения, читаются из переменных окружения и файла ``.env``.
 
@@ -111,6 +127,7 @@ class Settings(BaseSettings):
         api: Настройки HTTP API.
         outbox: Настройки публикации outbox.
         webhook: Настройки отправки webhook-уведомлений.
+        retry: Настройки повторной обработки сообщений.
     """
 
     model_config = SettingsConfigDict(
@@ -124,3 +141,4 @@ class Settings(BaseSettings):
     api: ApiSettings
     outbox: OutboxSettings = Field(default_factory=OutboxSettings)
     webhook: WebhookSettings = Field(default_factory=WebhookSettings)
+    retry: RetrySettings = Field(default_factory=RetrySettings)

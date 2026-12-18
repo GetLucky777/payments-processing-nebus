@@ -98,3 +98,15 @@ async def test_raises_when_client_unreachable(container: AsyncContainer) -> None
 
     with pytest.raises(WebhookError):
         await sender.send(_unused_port_url(), {"payment_id": "abc"})
+
+
+async def test_makes_single_attempt(
+    container: AsyncContainer, receiver: _Receiver, webhook_url: str
+) -> None:
+    receiver.status = 503
+    sender = await container.get(WebhookSender)
+
+    with pytest.raises(WebhookError):
+        await sender.send(webhook_url, {"payment_id": "abc"})
+
+    assert len(receiver.requests) == 1

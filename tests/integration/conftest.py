@@ -63,6 +63,8 @@ def broker_settings() -> Iterator[BrokerSettings]:
             host=rabbitmq.get_container_host_ip(),
             port=int(rabbitmq.get_exposed_port(rabbitmq.port)),
             payments_new_queue="payments.new",
+            dead_letter_exchange="payments.dlx",
+            payments_dead_letter_queue="payments.new.dlq",
         )
 
 
@@ -94,7 +96,7 @@ async def container(
             database=database_settings,
             broker=broker_settings,
             api=ApiSettings(key="test-api-key"),
-            webhook=WebhookSettings(timeout=1),
+            webhook=WebhookSettings(timeout=0.5),
         ),
         broker=broker,
     )

@@ -14,12 +14,14 @@ from src.settings import (
     ApiSettings,
     BrokerSettings,
     DatabaseSettings,
+    RetrySettings,
     Settings,
 )
 from tests.unit.fakes import (
     FakeBrokerProvider,
     FakeDatabaseProvider,
     FakeGatewayProvider,
+    FakeWebhookProvider,
 )
 
 
@@ -35,8 +37,11 @@ def settings() -> Settings:
             host="localhost",
             port=5672,
             payments_new_queue="payments.new",
+            dead_letter_exchange="payments.dlx",
+            payments_dead_letter_queue="payments.new.dlq",
         ),
         api=ApiSettings(key="test-api-key"),
+        retry=RetrySettings(attempts=3, initial_delay=0),
     )
 
 
@@ -50,6 +55,7 @@ async def container(settings: Settings) -> AsyncIterator[AsyncContainer]:
         OutboxProvider(),
         FakeGatewayProvider(),
         ProcessingProvider(),
+        FakeWebhookProvider(),
         settings=settings,
     )
     yield container
